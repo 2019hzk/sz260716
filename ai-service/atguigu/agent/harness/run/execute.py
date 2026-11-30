@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import HTTPException, status
 from langchain_core.messages import BaseMessage
 
+from atguigu.agent.llm.output import AgentOutput
 from atguigu.app.models.enums import AgentTraceStatus
 from atguigu.app.models.models import AgentTrace
 from atguigu.app.schemas import AgentRunRequest
@@ -100,7 +101,7 @@ class AgentExecute:
             # 2. 构建消息上下文
             message_context: list[BaseMessage] = build_message_context(payload)
 
-            # 2. Agent推理计算
+            # 2. Agent推理计算:agent_out:字典状态{"messages":""} 100%有   {"messages":""，"user_id":""}  {"messages":""，"user_id":"","structured_response":}
             agent_out: dict[str, Any] = await self._agent.ainvoke(
                 {"messages": message_context},
                 context=context,

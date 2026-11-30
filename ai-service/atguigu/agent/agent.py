@@ -7,7 +7,10 @@ from langchain.agents import create_agent
 from langchain.agents.middleware import ModelFallbackMiddleware
 
 from atguigu.agent.harness.run.context import AgentRunContext
+from atguigu.agent.harness.tools.catelog import TOOL_CATALOG
 from atguigu.agent.llm.adapter import get_deepseek_model_client, get_qwen_model_client
+from atguigu.agent.llm.output import AgentOutput
+from atguigu.agent.llm.prompt import BASE_PROMPT
 
 
 def create_ai_agent():
@@ -16,7 +19,11 @@ def create_ai_agent():
     """
 
     return create_agent(  # type: ignore
+        system_prompt=BASE_PROMPT,
         model=get_deepseek_model_client(),  # 初始化的时候给Agent指定的是主模型。
+        tools=TOOL_CATALOG.get_agent_tools(),
         middleware=[ModelFallbackMiddleware(get_qwen_model_client())],  # 备用模型
         context_schema=AgentRunContext,
+        response_format=AgentOutput,
+
     )
