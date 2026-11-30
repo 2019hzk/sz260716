@@ -61,7 +61,7 @@ class AgentExecute:
         # 4. 调用Agent(5s)
         start_time = time.perf_counter()
         try:
-            ai_result: dict[str, Any] = await self._invoke_agent(payload, agent_traces,access_token)
+            ai_result: dict[str, Any] = await self._invoke_agent(payload, agent_traces, access_token)
         except Exception as exc:
             logger.exception(f"AI 智能体执行出错，异常原因：%s", str(exc))
             agent_traces.status = AgentTraceStatus.FAILED
@@ -94,7 +94,8 @@ class AgentExecute:
         try:
             # 1. 构建Agent运行时上下文
             context = AgentRunContext(
-                access_token=access_token
+                access_token=access_token,
+                trace_id=agent_traces.id
             )
             # 2. 构建消息上下文
             message_context: list[BaseMessage] = build_message_context(payload)

@@ -14,6 +14,7 @@ class AgentRunContext:
     构建Agent运行期间需要的上下文对象
     """
     access_token: str
+    trace_id:str
 
 
 def build_message_context(payload: AgentRunRequest) -> list[BaseMessage]:
