@@ -4,6 +4,7 @@ from langchain.messages import ToolMessage
 from typing import Annotated
 
 from atguigu.agent.harness.run.context import AgentRunContext
+from atguigu.common.utils import normalized_resource_id
 from atguigu.infrastructure.client import EcommerceClient
 from atguigu.agent.harness.tools.executor import tool_executor
 
@@ -43,13 +44,20 @@ async def get_product(
     """
 
     # 1. 构建电商服务客户端
+    ecommerce_client = EcommerceClient(access_token=runtime.context.access_token)
 
     # 2. 规范编码
+    normalized_product_id = normalized_resource_id(product_id)
 
     # 3. 构建请求参数
+    tool_arguments = {"product_id": normalized_product_id}
 
     # 4. 调用工具执行器，返回结果
-    # ecommerce_client.get_json(f"/products/{normalized_product_id}")
+    return await tool_executor.execute_tool(runtime,
+                                            "get_product",
+                                            tool_arguments,
+                                            lambda: ecommerce_client.get_json(f"/products/{normalized_product_id}")
+                                            )
 
 
 @tool
@@ -61,9 +69,14 @@ async def list_orders(runtime: ToolRuntime[AgentRunContext]) -> str:
     """
 
     # 1. 构建电商服务客户端
+    ecommerce_client = EcommerceClient(access_token=runtime.context.access_token)
 
     # 2. 调用工具执行器，返回结果
     # lambda: ecommerce_client.get_json("/orders")
+    return await tool_executor.execute_tool(runtime,
+                                            "list_orders",
+                                            {},
+                                            lambda: ecommerce_client.get_json("/orders"))
 
 
 @tool
@@ -78,13 +91,19 @@ async def get_order(
     """
 
     # 1. 构建电商服务客户端
+    ecommerce_client = EcommerceClient(access_token=runtime.context.access_token)
 
     # 2. 规范编码
+    normalized_order_id = normalized_resource_id(order_id)
 
     # 3. 构建请求参数
+    tool_arguments = {"order_id": normalized_order_id}
 
     # 4. 调用工具执行器，返回结果
-    # ecommerce_client.get_json(f"/orders/{normalized_order_id}")
+    return await tool_executor.execute_tool(runtime,
+                                            "get_order",
+                                            tool_arguments,
+                                            lambda: ecommerce_client.get_json(f"/orders/{normalized_order_id}"))
 
 
 @tool
@@ -99,14 +118,20 @@ async def get_logistics(
     """
 
     # 1. 构建电商服务客户端
+    ecommerce_client = EcommerceClient(access_token=runtime.context.access_token)
 
     # 2. 规范编码
+    normalized_order_id = normalized_resource_id(order_id)
 
     # 3. 构建请求参数
+    tool_arguments = {"order_id": normalized_order_id}
 
     # 4. 调用工具执行器，返回结果
-    #  ecommerce_client.get_json(f"/orders/{normalized_order_id}/logistics")
-
+    return await tool_executor.execute_tool(runtime,
+                                            "get_logistics",
+                                            tool_arguments,
+                                            lambda: ecommerce_client.get_json(
+                                                f"/orders/{normalized_order_id}/logistics"))
 
 @tool
 async def list_after_sales(
@@ -120,10 +145,19 @@ async def list_after_sales(
     """
 
     # 1. 构建电商服务客户端
+    ecommerce_client = EcommerceClient(access_token=runtime.context.access_token)
 
     # 2. 规范编码
+    normalized_order_id = normalized_resource_id(order_id) if order_id is not None else None
 
     # 3. 构建请求参数
+    tool_arguments = {"order_id": normalized_order_id} if normalized_order_id is not None else {}
 
     # 4. 调用工具执行器，返回结果
     # ecommerce_client.get_json("/after-sales", query_params=query_params)
+
+    return await tool_executor.execute_tool(runtime,
+                                            "list_after_sales",
+                                            tool_arguments,
+                                            lambda: ecommerce_client.get_json("/after-sales",
+                                                                              query_params=tool_arguments))
