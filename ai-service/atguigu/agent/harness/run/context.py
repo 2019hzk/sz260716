@@ -1,5 +1,6 @@
 import json
 from typing import Any
+from dataclasses import dataclass
 
 from langchain_core.messages import BaseMessage, HumanMessage, AIMessage
 
@@ -7,7 +8,12 @@ from atguigu.app.schemas import AgentRunRequest
 from atguigu.common.settings import get_settings
 
 
-
+@dataclass(frozen=True, slots=True)
+class AgentRunContext:
+    """
+    构建Agent运行期间需要的上下文对象
+    """
+    access_token: str
 
 
 def build_message_context(payload: AgentRunRequest) -> list[BaseMessage]:
@@ -33,7 +39,7 @@ def build_message_context(payload: AgentRunRequest) -> list[BaseMessage]:
     final_messages.append(HumanMessage(content=message_content))
 
     # 4. 标准后统一返回
-    return  final_messages
+    return final_messages
 
 
 def _build_history_messages(history: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -93,32 +99,19 @@ def _format_message(message: dict[str, Any]) -> str:
     return "该消息类型是一个对象结构:\n" + json.dumps(object_message_content, indent=2, ensure_ascii=False)
 
 
-
-def _build_current_messages(turn_messages:list[dict[str,Any]])->str:
+def _build_current_messages(turn_messages: list[dict[str, Any]]) -> str:
     """
     职责：处理当前轮次的所有消息内容为一个大字符串
     """
     # 1. 收集当前轮次所有消息的内容
-    messages_content=[_format_message(message) for  message  in  turn_messages]
-
+    messages_content = [_format_message(message) for message in turn_messages]
 
     # 2. 当前轮次的消息只有一条
-    if  len(messages_content)==1:
-        return  messages_content[0]
+    if len(messages_content) == 1:
+        return messages_content[0]
 
     # 3. 当前轮次得消息有多条  1.xxx 2.yyy 3.zzz
 
-    items= "\n".join([f"{index}. {content}" for index,content in enumerate(messages_content,start=1)])
+    items = "\n".join([f"{index}. {content}" for index, content in enumerate(messages_content, start=1)])
 
-    return  "当前用户发送了多条消息,请您作为一个整体来理解\n\n"+ items
-
-
-
-
-
-
-
-
-
-
-
+    return "当前用户发送了多条消息,请您作为一个整体来理解\n\n" + items

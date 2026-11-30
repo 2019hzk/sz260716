@@ -12,7 +12,7 @@ from atguigu.app.models.enums import AgentTraceStatus
 from atguigu.app.models.models import AgentTrace
 from atguigu.app.schemas import AgentRunRequest
 from atguigu.common.settings import get_settings
-from atguigu.agent.harness.run.context import build_message_context
+from atguigu.agent.harness.run.context import build_message_context, AgentRunContext
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -32,7 +32,10 @@ class AgentExecute:
         self._session = session
         self._agent = agent
 
-    async def start_run(self, payload: AgentRunRequest) -> dict[str, Any]:
+    async def start_run(self,
+                        payload: AgentRunRequest,
+                        access_token: str,
+                        ) -> dict[str, Any]:
         """
         职责：
         1. IO 操作    self._session
@@ -58,7 +61,7 @@ class AgentExecute:
         # 4. 调用Agent(5s)
         start_time = time.perf_counter()
         try:
-            ai_result: dict[str, Any] = await self._invoke_agent(payload, agent_traces)
+            ai_result: dict[str, Any] = await self._invoke_agent(payload, agent_traces,access_token)
         except Exception as exc:
             logger.exception(f"AI 智能体执行出错，异常原因：%s", str(exc))
             agent_traces.status = AgentTraceStatus.FAILED
@@ -80,7 +83,8 @@ class AgentExecute:
 
     async def _invoke_agent(self,
                             payload: AgentRunRequest,
-                            agent_traces: AgentTrace
+                            agent_traces: AgentTrace,
+                            access_token: str,
                             ) -> dict[str, Any]:
         """
         职责：计算推理(调用LLM 异步调用)
@@ -88,15 +92,20 @@ class AgentExecute:
         # 1. 实例化回调处理器
         callback_handler = UsageMetadataCallbackHandler()
         try:
-            # 1. 构建消息上下文
+            # 1. 构建Agent运行时上下文
+            context = AgentRunContext(
+                access_token=access_token
+            )
+            # 2. 构建消息上下文
             message_context: list[BaseMessage] = build_message_context(payload)
 
             # 2. Agent推理计算
             agent_out: dict[str, Any] = await self._agent.ainvoke(
                 {"messages": message_context},
+                context=context,
                 config={"callbacks": [callback_handler]})
 
-            return agent_out   # finally一定会在方法退出之前执行
+            return agent_out  # finally一定会在方法退出之前执行
         # 3. 收集token用量
         finally:
             input_tokens, output_tokens = self._summary_tokens(callback_handler)

@@ -13,5 +13,5 @@ async def start_run_endpoint(payload: AgentRunRequest,
                              _: Annotated[None, Depends(require_internal_service)],
                              agent_executor: AgentExecuteDep,
                              ) -> dict[str, Any]:
-    return await agent_executor.start_run(payload)
+    return await agent_executor.start_run(payload,current_user.access_token)
 
