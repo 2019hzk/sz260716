@@ -3,6 +3,9 @@ from langchain.tools import ToolRuntime
 from langchain.messages import ToolMessage
 from typing import Annotated
 
+from langgraph.types import Command
+
+from atguigu.agent.harness.rule.skill import SKILL_CATALOG
 from atguigu.agent.harness.run.context import AgentRunContext
 from atguigu.common.utils import normalized_resource_id
 from atguigu.infrastructure.client import EcommerceClient
@@ -133,6 +136,7 @@ async def get_logistics(
                                             lambda: ecommerce_client.get_json(
                                                 f"/orders/{normalized_order_id}/logistics"))
 
+
 @tool
 async def list_after_sales(
         runtime: ToolRuntime[AgentRunContext],
@@ -161,3 +165,26 @@ async def list_after_sales(
                                             tool_arguments,
                                             lambda: ecommerce_client.get_json("/after-sales",
                                                                               query_params=tool_arguments))
+
+
+@tool
+async def load_skill(
+        skill_code: Annotated[str, "用户当前问题最相关的领域码"],
+        runtime: ToolRuntime[AgentRunContext],
+) -> Command:
+    """
+    加载与用户问题对应的客服领域技能。
+    用户问题属于某个领域，或用户问题切换到另一个领域时调用。
+    加载后返回该领域技能的处理指引。
+    """
+    skill_definition = SKILL_CATALOG.get_skill_definition(skill_code)
+    skill_guidance = "\n".join(
+        f"{index}. {guidance}" for index, guidance in enumerate(skill_definition.guidance, start=1))
+    return Command(
+        update={
+            "skill_code": skill_code,
+            "messages": [ToolMessage(
+                content=f"已经加载领域技能{skill_code}下的领域码，且该领域下的领域技能规则是{skill_guidance}",
+                tool_call_id=runtime.tool_call_id)]
+        }
+    )

@@ -1,7 +1,8 @@
 import json
-from typing import Any
+from typing import Any, NotRequired
 from dataclasses import dataclass
 
+from langchain.agents import AgentState
 from langchain_core.messages import BaseMessage, HumanMessage, AIMessage
 
 from atguigu.app.schemas import AgentRunRequest
@@ -14,7 +15,12 @@ class AgentRunContext:
     构建Agent运行期间需要的上下文对象
     """
     access_token: str
-    trace_id:str
+    trace_id: str
+    skill_code: str
+
+
+class AgentRunState(AgentState):
+    skill_code: str
 
 
 def build_message_context(payload: AgentRunRequest) -> list[BaseMessage]:
