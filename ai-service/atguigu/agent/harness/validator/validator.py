@@ -17,7 +17,6 @@ class Validator:
 
     def __init__(self, session: AsyncSession):
         self._session = session
-
     """
     主的校验器
     校验目的：1.保证用户的读操作，看到结果可信。2.保证用户的写操作，去到的位置要准确。操作放心。
@@ -25,7 +24,6 @@ class Validator:
     校验结果：校验成功，直接构建五个字段的字典，返回。如果校验失败，抛出自定义的异常，并且说明具体异常原因，让Agent根据具体异常做纠错重试。
     校验位置：Agent执行器调用校验方式。
     """
-
     async def validate_agent_output(self,
                                     agent_output: AgentOutput,
                                     trace_id: str,
@@ -69,10 +67,11 @@ class Validator:
             # ⑥：事实校验(读)
             validate_answer(agent_output.text, successful_bs_tool_calls)
 
-            # ⑦：动作校验(写) TODO
-            validate_action(agent_output.text, successful_bs_tool_calls)
+            # ⑦：动作校验(写)
+            page_action = validate_action(agent_output.page_action, successful_bs_tool_calls)
 
-            return build_result(ReplyType.ANSWERER, text=agent_output.text)
+            # ⑧：最终返回
+            return build_result(ReplyType.ANSWERER, text=agent_output.text, page_action=page_action)
 
         # 3.2 回复类型是转人工请求
         if reply_type == ReplyType.REQUEST_HANDOFF:
@@ -88,10 +87,26 @@ class Validator:
         # 3.3 回复类型是意图澄清
         if reply_type == ReplyType.CLARIFY:
             # 不用校验，构建澄清选项列表卡
-            pass
+            choices = _build_clarify_choices(tool_call_records)
+            return build_result(ReplyType.CLARIFY, text=agent_output.text, choices=choices)
 
         # 3.4 回复类型是拒绝(兜底的降级文案)
-        return build_result(ReplyType.DECLINE, BUSINESS_FAILURE_MESSAGE)
+        return build_result(ReplyType.DECLINE, BUSINESS_FAILURE_MESSAGE, )
+
+
+def _build_clarify_choices(tool_calls: list[AgentToolCall]) -> list[dict[str, Any]] | None:
+    for tool_call in tool_calls:
+        if tool_call.tool_name == "list_orders" and tool_call.success == True:
+            return [
+                {
+                    "object_type": "order",
+                    "object_id": order["id"],
+                    "label": f"{order['id']} · {'、'.join(item['product_name'] for item in order['items'])}",
+                    "description": f"¥{order['total_amount']} · {order['status_label']}",
+                }
+                for order in tool_call.result['data'][:5]
+            ]
+    return None
 
 
 def build_result(

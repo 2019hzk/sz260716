@@ -9,7 +9,7 @@ class PageAction(BaseModel):
     定义 Agent 建议用户前往页面完成的操作
     """
     action_code: ActionCode = Field(description="服务端允许的页面动作编码")
-    resource_id: str = Field(description="页面动作对应的订单编号")
+    resource_id: str = Field(description="页面动作对应的订单编号,必须与订单详情工具成功确认的订单编号一致")
 
 
 class AgentOutput(BaseModel):
