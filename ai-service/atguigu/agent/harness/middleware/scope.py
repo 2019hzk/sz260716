@@ -31,7 +31,6 @@ class SkillScopeMiddleware(AgentMiddleware[AgentRunContext, AgentOutput]):
         # 调用模型之前的增强
 
         allow_tool_name = ["load_skill"]
-
         skill_code = request.state.get('skill_code')
         if skill_code is not None:
             skill_definition = SKILL_CATALOG.get_skill_definition(skill_code)
@@ -41,4 +40,5 @@ class SkillScopeMiddleware(AgentMiddleware[AgentRunContext, AgentOutput]):
         allow_tool = [agent_tool for agent_tool in request.tools if agent_tool.name in allow_tool_name]
 
         #  request.override(tools=自己指定的)
-        return await handler(request.override(tools=allow_tool))   #   Agent调用LLM的一次请求
+        return await handler(
+            request.override(tools=allow_tool, model_settings={"parallel_tool_calls": False}))  # Agent调用LLM的一次请求
