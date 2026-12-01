@@ -8,7 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import HTTPException, status
 from langchain_core.messages import BaseMessage
 
-from atguigu.agent.llm.output import AgentOutput
+from atguigu.agent.harness.validator.errors import ValidateAgentOutputError
+from atguigu.agent.harness.validator.validator import Validator
 from atguigu.app.models.enums import AgentTraceStatus
 from atguigu.app.models.models import AgentTrace
 from atguigu.app.schemas import AgentRunRequest
@@ -32,6 +33,7 @@ class AgentExecute:
         self.settings = get_settings()
         self._session = session
         self._agent = agent
+        self._validator = Validator(session)
 
     async def start_run(self,
                         payload: AgentRunRequest,
@@ -102,12 +104,18 @@ class AgentExecute:
             message_context: list[BaseMessage] = build_message_context(payload)
 
             # 2. Agent推理计算:agent_out:字典状态{"messages":""} 100%有   {"messages":""，"user_id":""}  {"messages":""，"user_id":"","structured_response":}
-            agent_out: dict[str, Any] = await self._agent.ainvoke(
+            state_result: dict[str, Any] = await self._agent.ainvoke(
                 {"messages": message_context},
                 context=context,
                 config={"callbacks": [callback_handler]})
 
-            return agent_out  # finally一定会在方法退出之前执行
+            try:
+                return await self._validator.validate_agent_output(
+                    agent_output=state_result['structured_response'],
+                    trace_id=agent_traces.id
+                )
+            except  ValidateAgentOutputError as exc:
+                raise exc
         # 3. 收集token用量
         finally:
             input_tokens, output_tokens = self._summary_tokens(callback_handler)

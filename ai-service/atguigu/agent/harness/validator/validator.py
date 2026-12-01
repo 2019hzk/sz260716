@@ -1,0 +1,55 @@
+from typing import Any
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+
+from atguigu.agent.llm.output import AgentOutput
+from atguigu.app.models.enums import ReplyType
+from atguigu.app.models.models import AgentToolCall
+
+
+class Validator:
+
+    def __init__(self, session: AsyncSession):
+        self._session = session
+
+    """
+    主的校验器
+    校验目的：1.保证用户的读操作，看到结果可信。2.保证用户的写操作，去到的位置要准确。操作放心。
+    校验目标：AgentOutput对象里面的一些内容
+    校验结果：校验成功，直接构建五个字段的字典，返回。如果校验失败，抛出自定义的异常，并且说明具体异常原因，让Agent根据具体异常做纠错重试。
+    校验位置：Agent执行器调用校验方式。
+    """
+
+    async def validate_agent_output(self,
+                                    agent_output: AgentOutput,
+                                    trace_id: str,
+                                    ) -> dict[str, Any]:
+
+        # 1. 先获取四种具体的回复类型(有的回复需要校验，有的不需要)
+        reply_type= agent_output.reply_type
+
+        # 2. 获取校验器要检验的事实依据
+        stmt = select(AgentToolCall).where(AgentToolCall.trace_id == trace_id).order_by(AgentToolCall.created_at)
+        tool_call_records = list((await self._session.scalars(stmt)).all())
+
+        # 3. 回复类型分流
+        # 3.1 回复类型是直接输出的答案(虽然在提示词中要求基于可信依据，但是害怕没有根据可信的依据，给答案)
+        if  reply_type== ReplyType.ANSWERER:
+            #  狠狠的校验
+            pass
+
+        # 3.2 回复类型是转人工请求
+        if reply_type==ReplyType.REQUEST_HANDOFF:
+            #  检验很弱
+            pass
+        # 3.3 回复类型是意图澄清
+        if reply_type==ReplyType.CLARIFY:
+            # 不用校验，构建澄清选项列表卡
+            pass
+
+        # 3.4 回复类型是拒绝(兜底的降级文案)
+
+
+
+
+
