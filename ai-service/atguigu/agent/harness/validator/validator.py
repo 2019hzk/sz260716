@@ -3,6 +3,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from atguigu.agent.harness.tools.catelog import TOOL_CATALOG, ToolCategory
+from atguigu.agent.harness.validator.action import validate_action
+from atguigu.agent.harness.validator.answer import validate_answer
 from atguigu.agent.harness.validator.errors import ValidatedAgentOutputError
 from atguigu.agent.llm.output import AgentOutput
 from atguigu.app.models.enums import ReplyType
@@ -65,8 +67,10 @@ class Validator:
                 return build_result(ReplyType.DECLINE, text=BUSINESS_FAILURE_MESSAGE)
 
             # ⑥：事实校验(读)
+            validate_answer(agent_output.text, successful_bs_tool_calls)
 
-            # ⑦：动作校验(写)
+            # ⑦：动作校验(写) TODO
+            validate_action(agent_output.text, successful_bs_tool_calls)
 
             return build_result(ReplyType.ANSWERER, text=agent_output.text)
 
