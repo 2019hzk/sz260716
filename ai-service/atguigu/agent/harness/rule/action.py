@@ -28,6 +28,14 @@ class ActionCatalog:
         self.action_definitions = {action_definition.action_code: action_definition for action_definition in
                                    action_definitions}
 
+    def get_action_index(self) -> str:
+        """
+        职责：返回给LLM根据任务确定按钮的上下文信息
+        """
+
+        return "\n".join(f"{action_definition.action_code}: {action_definition.description}" for action_definition in
+                         self.action_definitions.values())
+
 
 ACTION_CATALOG = ActionCatalog(
     action_definitions=[
@@ -51,4 +59,3 @@ ACTION_CATALOG = ActionCatalog(
         )
     ]
 )
-
