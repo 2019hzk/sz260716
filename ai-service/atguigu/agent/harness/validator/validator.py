@@ -2,9 +2,12 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
+from atguigu.agent.harness.validator.errors import ValidateAgentOutputError
 from atguigu.agent.llm.output import AgentOutput
 from atguigu.app.models.enums import ReplyType
 from atguigu.app.models.models import AgentToolCall
+
+BUSINESS_FAILURE_MESSAGE = "暂时无法查询到可靠的订单、商品、物流或售后信息，请您稍后重试，或直接发送“转人工”由人工客服为您处理。"
 
 
 class Validator:
@@ -26,7 +29,7 @@ class Validator:
                                     ) -> dict[str, Any]:
 
         # 1. 先获取四种具体的回复类型(有的回复需要校验，有的不需要)
-        reply_type= agent_output.reply_type
+        reply_type = agent_output.reply_type
 
         # 2. 获取校验器要检验的事实依据
         stmt = select(AgentToolCall).where(AgentToolCall.trace_id == trace_id).order_by(AgentToolCall.created_at)
@@ -34,22 +37,47 @@ class Validator:
 
         # 3. 回复类型分流
         # 3.1 回复类型是直接输出的答案(虽然在提示词中要求基于可信依据，但是害怕没有根据可信的依据，给答案)
-        if  reply_type== ReplyType.ANSWERER:
+        if reply_type == ReplyType.ANSWERER:
             #  狠狠的校验
             pass
 
         # 3.2 回复类型是转人工请求
-        if reply_type==ReplyType.REQUEST_HANDOFF:
-            #  检验很弱
-            pass
+        if reply_type == ReplyType.REQUEST_HANDOFF:
+            #  检验很弱，校验转人工的摘要是否有
+            # a) 转人工的摘要不存在
+            if agent_output.handoff_summary is None:
+                raise ValidateAgentOutputError(f"请求转人工必须提供 handoff_summary")
+
+            # b) 转人工请求存在面向人工客服的摘要
+            return build_result(ReplyType.REQUEST_HANDOFF, agent_output.text,
+                                handoff_summary=agent_output.handoff_summary)
+
         # 3.3 回复类型是意图澄清
-        if reply_type==ReplyType.CLARIFY:
+        if reply_type == ReplyType.CLARIFY:
             # 不用校验，构建澄清选项列表卡
             pass
 
         # 3.4 回复类型是拒绝(兜底的降级文案)
+        return build_result(ReplyType.DECLINE, BUSINESS_FAILURE_MESSAGE)
 
 
+def build_result(
+        reply_type: ReplyType,
+        text: str,
+        *,
+        handoff_summary: str | None = None,
+        choices: list[dict[str, Any]] | None = None,
+        page_action: dict[str, Any] | None = None
 
+) -> dict[str, Any]:
+    """
+    职责：AgentOutput不会给customer-service,字典结构
+    """
+    return {
+        "reply_type": reply_type,
+        "text": text,
+        "summary": handoff_summary,
+        "choices": choices,
+        "page_action": page_action
 
-
+    }
