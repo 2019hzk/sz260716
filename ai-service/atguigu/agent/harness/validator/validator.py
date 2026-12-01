@@ -2,7 +2,8 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
-from atguigu.agent.harness.validator.errors import ValidateAgentOutputError
+from atguigu.agent.harness.tools.catelog import TOOL_CATALOG, ToolCategory
+from atguigu.agent.harness.validator.errors import ValidatedAgentOutputError
 from atguigu.agent.llm.output import AgentOutput
 from atguigu.app.models.enums import ReplyType
 from atguigu.app.models.models import AgentToolCall
@@ -26,6 +27,7 @@ class Validator:
     async def validate_agent_output(self,
                                     agent_output: AgentOutput,
                                     trace_id: str,
+                                    skill_code: str | None = None
                                     ) -> dict[str, Any]:
 
         # 1. 先获取四种具体的回复类型(有的回复需要校验，有的不需要)
@@ -38,15 +40,42 @@ class Validator:
         # 3. 回复类型分流
         # 3.1 回复类型是直接输出的答案(虽然在提示词中要求基于可信依据，但是害怕没有根据可信的依据，给答案)
         if reply_type == ReplyType.ANSWERER:
-            #  狠狠的校验
-            pass
+            #  狠狠的校验(有事实依据的回复或者日常寒暄)
+
+            # ① 校验skill-tools闭环
+            if skill_code is not None and not tool_call_records:
+                raise ValidatedAgentOutputError(
+                    f"已加载技能{skill_code}，但是没有调用工具查询获取回复结果，请调用工具查询")
+
+            # ②：工具筛选（获取所有业务类型的工具）
+            bs_tool_calls = [tool_call_record
+                             for tool_call_record in tool_call_records if
+                             TOOL_CATALOG.get_tool_category(tool_call_record.tool_name) == ToolCategory.BUSINESS]
+
+            # ③ 知识检索工具，不参与检验【直接放过去】，参与校验的只是业务类型的工具
+            if tool_call_records and not bs_tool_calls:
+                return build_result(ReplyType.ANSWERER, text=agent_output.text)
+
+            # ④：过滤调用成功的业务工具(不能基于success字段判断：false有两种情况：情况1：调用电商接口成功了，但是没有对应的数据（可信的事实）。 情况2：调用电商接口失败了)
+            successful_bs_tool_calls = [bs_tool_call for bs_tool_call in bs_tool_calls if
+                                        bs_tool_call.result['code'] != "TOOL_CALL_FAILED"]
+
+            # ⑤：所有的业务工具都调用失败了，主动触发降级回复
+            if bs_tool_calls and not successful_bs_tool_calls:
+                return build_result(ReplyType.DECLINE, text=BUSINESS_FAILURE_MESSAGE)
+
+            # ⑥：事实校验(读)
+
+            # ⑦：动作校验(写)
+
+            return build_result(ReplyType.ANSWERER, text=agent_output.text)
 
         # 3.2 回复类型是转人工请求
         if reply_type == ReplyType.REQUEST_HANDOFF:
             #  检验很弱，校验转人工的摘要是否有
             # a) 转人工的摘要不存在
             if agent_output.handoff_summary is None:
-                raise ValidateAgentOutputError(f"请求转人工必须提供 handoff_summary")
+                raise ValidatedAgentOutputError(f"请求转人工必须提供 handoff_summary")
 
             # b) 转人工请求存在面向人工客服的摘要
             return build_result(ReplyType.REQUEST_HANDOFF, agent_output.text,

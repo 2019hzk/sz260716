@@ -112,7 +112,8 @@ class AgentExecute:
             try:
                 return await self._validator.validate_agent_output(
                     agent_output=state_result['structured_response'],
-                    trace_id=agent_traces.id
+                    trace_id=agent_traces.id,
+                    skill_code=state_result.get('skill_code')
                 )
             except  ValidateAgentOutputError as exc:
                 raise exc
