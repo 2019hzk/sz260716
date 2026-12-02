@@ -21,8 +21,8 @@ def validate_action(
     # 2. 写操作
     # 2.1 校验action_code行动码是否是页面白名单允许的
     action_code = page_action.action_code
-    page_action = ACTION_CATALOG.get_action_definition(action_code)
-    if page_action is None:
+    action_definition = ACTION_CATALOG.get_action_definition(action_code)
+    if action_definition is None:
         raise ValidatedAgentOutputError(f"生成的行动码{action_code}，不在可用的页面动作允许范围之内")
 
     # 2.2 校验resource_id(订单ID)  # 我想取消订单ORDER_999         (resource_id="ORDER_001")
@@ -33,7 +33,7 @@ def validate_action(
     _validate_action_code_order_status(action_code, order_info_data['status'], normalize_resource_id)
 
     # 2.4 为对应的行动码生成操作按钮信息
-    return page_action.build_page(normalize_resource_id)
+    return action_definition.build_page(normalize_resource_id)
 
 
 def _validate_get_order(normalize_resource_id: str,

@@ -23,7 +23,7 @@ class ActionDefinition:
         return {
             "label": self.label,
             "description": self.description,
-            "path_template": self.path_template.format(resource_id=resource_id)
+            "href": self.path_template.format(resource_id=resource_id)
         }
 
 
