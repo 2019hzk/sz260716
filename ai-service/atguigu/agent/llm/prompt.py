@@ -28,5 +28,5 @@ def get_system_prompt() -> str:
             f"【可用领域技能】\n{SKILL_CATALOG.get_skill_index()}\n"
             "处理商品、订单、物流、售后或规则问题时，请调用 load_skill 加载或者切换对应的技能。"
             "若同时涉及多个技能，一次只加载并处理一个技能，完成后再切换下一个技能。\n\n"
-            f"【可用的页面动作】\n{ACTION_CATALOG.get_page_action_index()}"
+            f"【可用的页面动作】\n{ACTION_CATALOG.get_action_index()}"
             )
