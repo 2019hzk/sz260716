@@ -6,9 +6,9 @@ from typing import Any
 from langchain_core.callbacks import UsageMetadataCallbackHandler
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import HTTPException, status
-from langchain_core.messages import BaseMessage
+from langchain_core.messages import BaseMessage, SystemMessage, AIMessage
 
-from atguigu.agent.harness.validator.errors import ValidateAgentOutputError
+from atguigu.agent.harness.validator.errors import ValidatedAgentOutputError
 from atguigu.agent.harness.validator.validator import Validator
 from atguigu.app.models.enums import AgentTraceStatus
 from atguigu.app.models.models import AgentTrace
@@ -92,32 +92,50 @@ class AgentExecute:
         """
         职责：计算推理(调用LLM 异步调用)
         """
-        # 1. 实例化回调处理器
+        # 实例化回调处理器
         callback_handler = UsageMetadataCallbackHandler()
+
+        # 1. 构建Agent运行时上下文
         try:
-            # 1. 构建Agent运行时上下文
+            # 1.1 只读context上下文
             context = AgentRunContext(
                 access_token=access_token,
                 trace_id=agent_traces.id
             )
-            # 2. 构建消息上下文
+            # 1.2 构建消息上下文
             message_context: list[BaseMessage] = build_message_context(payload)
 
-            # 2. Agent推理计算:agent_out:字典状态{"messages":""} 100%有   {"messages":""，"user_id":""}  {"messages":""，"user_id":"","structured_response":}
-            state_result: dict[str, Any] = await self._agent.ainvoke(
-                {"messages": message_context},
-                context=context,
-                config={"callbacks": [callback_handler]})
+            skill_code = None
+            # 1.3 Agent推理计算(带纠错重试)
+            for attempt in range(self.settings.agent_max_attempts):
+                # a) 调用Agent
+                state_result: dict[str, Any] = await self._agent.ainvoke(
+                    {"messages": message_context, "skill_code": skill_code},
+                    context=context,
+                    config={"callbacks": [callback_handler]})
+                # 更新模型的名字
+                self._actual_model_name(agent_traces, state_result['messages'])
+                try:
+                    # b) 校验器校验
+                    return await self._validator.validate_agent_output(
+                        agent_output=state_result['structured_response'],
+                        trace_id=agent_traces.id,
+                        skill_code=state_result.get('skill_code')
+                    )
+                # c) 纠错重试
+                except  ValidatedAgentOutputError as exc:
+                    # c.1 最后一次重试失败，将错误抛出去，触发调用方重试
+                    if attempt == self.settings.agent_max_attempts - 1:
+                        raise exc  # 触发customer-service的重试策略
+                    # c.2 获取上一次运行的状态中skill_code
+                    skill_code = state_result.get('skill_code')  # skill_code重新重新获取上一次
 
-            try:
-                return await self._validator.validate_agent_output(
-                    agent_output=state_result['structured_response'],
-                    trace_id=agent_traces.id,
-                    skill_code=state_result.get('skill_code')
-                )
-            except  ValidateAgentOutputError as exc:
-                raise exc
-        # 3. 收集token用量
+                    # c.3 获取上一次运行中的消息结果
+                    message_context = [
+                        *state_result['messages'],
+                        SystemMessage(content=f"上一次回复未通过校验：{exc}，请修正后重新回复。")
+                    ]
+        # 2. 收集token用量
         finally:
             input_tokens, output_tokens = self._summary_tokens(callback_handler)
             agent_traces.input_tokens = input_tokens
@@ -134,3 +152,15 @@ class AgentExecute:
         output_tokens = sum(model_token.get('output_tokens', 0) for model_token in all_model_tokens)
 
         return input_tokens, output_tokens
+
+    def _actual_model_name(self, agent_traces: AgentTrace, messages: list[BaseMessage]):
+        """
+        ToolMessage对象接收工具执行后的结果------>给LLM
+        AIMessage对象在消息列表中间位置（只要不是最后一条AIMessage），都是用来承接LLM给的工具指令的信息------>给Agent
+        """
+
+        for message in reversed(messages):
+            # 最后一条AIMessage对象
+            if isinstance(message, AIMessage):
+                actual_model_name = message.response_metadata.get('model_name')
+                agent_traces.model_name = actual_model_name

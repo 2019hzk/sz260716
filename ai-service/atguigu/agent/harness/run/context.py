@@ -16,7 +16,6 @@ class AgentRunContext:
     """
     access_token: str
     trace_id: str
-    skill_code: str
 
 
 class AgentRunState(AgentState):

@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     history_message_limit: int = Field(30, description="注入上下文的最大历史消息条数")
     history_character_budget: int = Field(12000, description="注入上下文的最大历史字符预算")
     prompt_version: str = Field("customer-support-v1", description="当前系统提示词版本号")
+    agent_max_attempts: int = Field(2, description="Agent调用失败的重试次数")
 
     typesafe_api_key: str = Field("", description="TypeSafe Jev 模型 API Key")
     typesafe_base_url: str = Field("https://api.typesafe.ai", description="TypeSafe Jev 接口基础地址")
