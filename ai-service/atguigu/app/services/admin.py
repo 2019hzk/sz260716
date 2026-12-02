@@ -2,11 +2,14 @@
 没有做split/embedding,知识库能够闭环
 """
 from io import BytesIO
+from typing import Any, TypeGuard
 
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 from pypdf import PdfReader
 
 from atguigu.app.models.models import KnowledgeChunk
+from atguigu.infrastructure.db import async_session_factory
 
 
 class AdminService:
@@ -34,3 +37,30 @@ class AdminService:
 
         # 4. 返回固定切片数1
         return 1
+
+    async def list_knowledge(self) -> list[dict[str, Any]]:
+        stmt = select(KnowledgeChunk).order_by(KnowledgeChunk.created_at)
+
+        chunks = list((await  self._session.scalars(stmt)).all())
+
+        return [
+            {
+                "id": chunk.id,
+                "file_name": chunk.file_name,
+                "content": chunk.content,
+                "created_at": chunk.created_at
+            }
+            for chunk in chunks
+        ]
+
+
+async def search_kb() -> dict[str, Any]:
+    async with  async_session_factory() as session:
+        chunks = list((await session.scalars(select(KnowledgeChunk).order_by(KnowledgeChunk.created_at))).all())
+
+        return {
+            "success": True,
+            "code": "OK",
+            "message": "查询知识内容成功",
+            "data": chunks
+        }
