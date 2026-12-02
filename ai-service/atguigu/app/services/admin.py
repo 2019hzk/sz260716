@@ -5,10 +5,11 @@ from io import BytesIO
 from typing import Any, TypeGuard
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, func
 from pypdf import PdfReader
+from watchfiles import awatch
 
-from atguigu.app.models.models import KnowledgeChunk
+from atguigu.app.models.models import KnowledgeChunk, AgentTrace, AgentToolCall
 from atguigu.infrastructure.db import async_session_factory
 
 
@@ -52,6 +53,81 @@ class AdminService:
             }
             for chunk in chunks
         ]
+
+    async def get_metric(self) -> dict[str, Any]:
+        """
+        职责：统计整体运行状况
+        """
+        return {
+            "agent_runs": await self._scalar(func.count(AgentTrace.id)),
+            "average_latency_ms": await self._scalar(func.avg(AgentTrace.latency_ms)),
+            "input_tokens": await self._scalar(func.sum(AgentTrace.input_tokens)),
+            "output_tokens": await self._scalar(func.sum(AgentTrace.output_tokens))
+        }
+
+    async def _scalar(self, expr):
+        return self._session.scalar(select(expr))
+
+    async def get_metric_runs(self) -> list[dict[str, Any]]:
+        """
+        职责：获取指定的Agent运行轨迹的记录(指定30条)
+        Agent运行状态：state: 优先用回复类型，如果没有回复类型，用状态[RUNNING/COMPLETED/FAILED]
+        如果Agent在运行中，取Agent标准三态的RUNNING
+        如果Agent运行失败，取Agent标准三态FAILED。
+        """
+
+        stmt = select(AgentTrace).order_by(AgentTrace.created_at.desc()).limit(30)
+
+        traces = list((await  self._session.scalars(stmt)).all())
+
+        return [
+            {
+                "id": trace.id,
+                "conversation_id": trace.conversation_id,
+                "state": (trace.result or {}).get("reply_type") or trace.status,
+                "model_name": trace.model_name,
+                "latency_ms": trace.latency_ms,
+                "input_tokens": trace.input_tokens,
+                "output_tokens": trace.output_tokens
+            }
+            for trace in traces
+        ]
+
+    async def get_traces_detail(self, trace_id: str) -> dict[str, Any]:
+        """
+        职责：查询指定Agent运行轨迹的详情
+        详情分为来两部分
+        run:Agent运行情况(耗时、输入token 输出token、Agent返回结果)
+        tool_calls:Agent运行调用工具的情况
+        """
+
+        # 1. 根据trace_id查询AgentTrace
+        trace = await self._session.get(AgentTrace, trace_id)
+
+        # 2. 根据trace_id查询工具调用列表
+
+        tool_calls = list(
+            (await self._session.scalars(select(AgentToolCall).where(AgentToolCall.trace_id == trace_id))).all())
+
+        return {
+            "run": {
+                "id": trace.id,
+                "state": (trace.result or {}).get("reply_type") or trace.status,
+                "prompt_version": trace.prompt_version,
+                "outcome": trace.result,
+                "input_tokens": trace.input_tokens,
+                "output_tokens": trace.output_tokens
+            },
+            "tool_calls": [
+                {
+                    "tool_call_id": tool_call.tool_call_id,
+                    "tool_name": tool_call.tool_name,
+                    "arguments": tool_call.arguments,
+                    "latency_ms": tool_call.latency_ms
+                }
+                for tool_call in tool_calls
+            ]
+        }
 
 
 async def search_kb() -> dict[str, Any]:
