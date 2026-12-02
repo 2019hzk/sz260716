@@ -42,6 +42,7 @@ class ToolExecutor:
             result: dict[str, Any] = await operate()
             # 2. 转换数据模型
             tool_result = ToolResult.model_validate(result)
+            # i = 1 / 0
         except Exception as exc:
             # 对工具调用失败，异常处理机制，捕获不抛出，抛出会导致本轮Agent推理结束。【异常转异】
             # 多问题局部容错

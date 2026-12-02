@@ -29,7 +29,7 @@ def require_internal_service(token: Annotated[str | None, Header(alias="X-Intern
 
 
 def get_agent_executor(session: SessionDep, request: Request) -> AgentExecute:
-    return AgentExecute(session, agent=request.state.agent)  # 从共享的fastapi实例对象的state容器获取到的。
+    return AgentExecute(session, agent=request.app.state.agent)  # 从共享的fastapi实例对象的state容器获取到的。
 
 
 def get_admin_service(session: SessionDep) -> AdminService:

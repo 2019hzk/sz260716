@@ -66,7 +66,7 @@ class AdminService:
         }
 
     async def _scalar(self, expr):
-        return self._session.scalar(select(expr))
+        return await self._session.scalar(select(expr))
 
     async def get_metric_runs(self) -> list[dict[str, Any]]:
         """
@@ -84,7 +84,7 @@ class AdminService:
             {
                 "id": trace.id,
                 "conversation_id": trace.conversation_id,
-                "state": (trace.result or {}).get("reply_type") or trace.status,
+                "state": ((trace.result or {}).get("reply_type")) or trace.status,
                 "model_name": trace.model_name,
                 "latency_ms": trace.latency_ms,
                 "input_tokens": trace.input_tokens,
@@ -112,7 +112,7 @@ class AdminService:
         return {
             "run": {
                 "id": trace.id,
-                "state": (trace.result or {}).get("reply_type") or trace.status,
+                "state": ((trace.result or {}).get("reply_type")) or trace.status,
                 "prompt_version": trace.prompt_version,
                 "outcome": trace.result,
                 "input_tokens": trace.input_tokens,
@@ -132,11 +132,14 @@ class AdminService:
 
 async def search_kb() -> dict[str, Any]:
     async with  async_session_factory() as session:
-        chunks = list((await session.scalars(select(KnowledgeChunk).order_by(KnowledgeChunk.created_at))).all())
+        chunk = await session.scalar(select(KnowledgeChunk).order_by(KnowledgeChunk.created_at))
 
         return {
             "success": True,
             "code": "OK",
             "message": "查询知识内容成功",
-            "data": chunks
+            "data": {
+                "file_name": chunk.file_name,
+                "content": chunk.content
+            }
         }

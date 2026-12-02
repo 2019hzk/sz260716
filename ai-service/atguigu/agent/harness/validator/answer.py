@@ -1,7 +1,6 @@
 import re
 
 from atguigu.agent.harness.validator.errors import ValidatedAgentOutputError
-from atguigu.app.models.enums import ReplyType
 from atguigu.app.models.models import AgentToolCall
 from atguigu.common.utils import normalized_resource_id
 
@@ -90,7 +89,8 @@ def _collect_evidence(successful_bs_tool_calls: list[AgentToolCall]) -> tuple[se
         """
 
         if isinstance(value, dict):
-            collect(value.values())
+            for value in value.values():    # 遍历value值
+                collect(value)
 
         if isinstance(value, list):
             evidence_number.add(len(value))

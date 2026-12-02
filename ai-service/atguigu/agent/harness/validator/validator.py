@@ -67,6 +67,7 @@ class Validator:
             # ⑥：事实校验(读)
             validate_answer(agent_output.text, successful_bs_tool_calls)
 
+
             # ⑦：动作校验(写)
             page_action = validate_action(agent_output.page_action, successful_bs_tool_calls)
 
@@ -91,7 +92,7 @@ class Validator:
             return build_result(ReplyType.CLARIFY, text=agent_output.text, choices=choices)
 
         # 3.4 回复类型是拒绝(兜底的降级文案)
-        return build_result(ReplyType.DECLINE, BUSINESS_FAILURE_MESSAGE, )
+        return build_result(ReplyType.DECLINE, agent_output.text)
 
 
 def _build_clarify_choices(tool_calls: list[AgentToolCall]) -> list[dict[str, Any]] | None:
