@@ -39,7 +39,7 @@ class Validator:
 
         # 3. 回复类型分流
         # 3.1 回复类型是直接输出的答案(虽然在提示词中要求基于可信依据，但是害怕没有根据可信的依据，给答案)
-        if reply_type == ReplyType.ANSWERER:
+        if reply_type == ReplyType.ANSWER:
             #  狠狠的校验(有事实依据的回复或者日常寒暄)
 
             # ① 校验skill-tools闭环
@@ -54,7 +54,7 @@ class Validator:
 
             # ③ 知识检索工具，不参与检验【直接放过去】，参与校验的只是业务类型的工具
             if tool_call_records and not bs_tool_calls:
-                return build_result(ReplyType.ANSWERER, text=agent_output.text)
+                return build_result(ReplyType.ANSWER, text=agent_output.text)
 
             # ④：过滤调用成功的业务工具(不能基于success字段判断：false有两种情况：情况1：调用电商接口成功了，但是没有对应的数据（可信的事实）。 情况2：调用电商接口失败了)
             successful_bs_tool_calls = [bs_tool_call for bs_tool_call in bs_tool_calls if
@@ -72,7 +72,7 @@ class Validator:
             page_action = validate_action(agent_output.page_action, successful_bs_tool_calls)
 
             # ⑧：最终返回
-            return build_result(ReplyType.ANSWERER, text=agent_output.text, page_action=page_action)
+            return build_result(ReplyType.ANSWER, text=agent_output.text, page_action=page_action)
 
         # 3.2 回复类型是转人工请求
         if reply_type == ReplyType.REQUEST_HANDOFF:

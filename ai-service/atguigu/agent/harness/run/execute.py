@@ -15,8 +15,10 @@ from atguigu.app.models.models import AgentTrace
 from atguigu.app.schemas import AgentRunRequest
 from atguigu.common.settings import get_settings
 from atguigu.agent.harness.run.context import build_message_context, AgentRunContext
+
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
 
 class AgentExecute:
     """
@@ -113,7 +115,7 @@ class AgentExecute:
                     config={"callbacks": [callback_handler]})
 
                 # 更新模型的名字
-                # self._actual_model_name(agent_traces, state_result['messages'])
+                self._actual_model_name(agent_traces, state_result['messages'])
                 try:
                     # b) 校验器校验
                     return await self._validator.validate_agent_output(
@@ -163,3 +165,4 @@ class AgentExecute:
             if isinstance(message, AIMessage):
                 actual_model_name = message.response_metadata.get('model_name')
                 agent_traces.model_name = actual_model_name
+                break
