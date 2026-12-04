@@ -3,8 +3,9 @@ from typing import Any, NotRequired
 from dataclasses import dataclass
 
 from langchain.agents import AgentState
-from langchain_core.messages import BaseMessage, HumanMessage, AIMessage
+from langchain_core.messages import BaseMessage, HumanMessage, AIMessage, SystemMessage
 
+from atguigu.agent.harness.rule.skill import SkillCode, SKILL_CATALOG
 from atguigu.app.schemas import AgentRunRequest
 from atguigu.common.settings import get_settings
 
@@ -22,7 +23,7 @@ class AgentRunState(AgentState):
     skill_code: str
 
 
-def build_message_context(payload: AgentRunRequest) -> list[BaseMessage]:
+def build_message_context(payload: AgentRunRequest, skill_code: SkillCode | None = None) -> list[BaseMessage]:
     """
     职责：返回标准化后的消息对象列表
     1. 标准历史消息(用户角色的消息标准成HumanMessage 非用户角色的消息标准为AIMessage)
@@ -44,7 +45,14 @@ def build_message_context(payload: AgentRunRequest) -> list[BaseMessage]:
     message_content = _build_current_messages(payload.message)
     final_messages.append(HumanMessage(content=message_content))
 
-    # 4. 标准后统一返回
+    # 4. 若匹配到技能，将对应的技能指引注入上下文
+    if skill_code is not None:
+        skill_definition = SKILL_CATALOG.get_skill_definition(skill_code)
+        skill_guidance = "\n".join(f"- {guidance}" for guidance in skill_definition.guidance)
+        final_messages.append(
+            SystemMessage(content=f"已经成功加载技能{skill_code}，请遵循以下规则:{skill_guidance}")
+        )
+    # 5. 标准后统一返回
     return final_messages
 
 

@@ -9,8 +9,9 @@ from fastapi import HTTPException, status
 from langchain_core.messages import BaseMessage, SystemMessage, AIMessage
 
 from atguigu.agent.harness.validator.errors import ValidatedAgentOutputError
-from atguigu.agent.harness.validator.validator import Validator
-from atguigu.app.models.enums import AgentTraceStatus
+from atguigu.agent.harness.validator.jev import check_input
+from atguigu.agent.harness.validator.validator import Validator, build_result
+from atguigu.app.models.enums import AgentTraceStatus, ReplyType
 from atguigu.app.models.models import AgentTrace
 from atguigu.app.schemas import AgentRunRequest
 from atguigu.common.settings import get_settings
@@ -97,15 +98,24 @@ class AgentExecute:
 
         # 1. 构建Agent运行时上下文
         try:
+
+            # Jev 前置检查：识别转人工/愤怒情绪，并预选技能
+            need_handoff, skill_code, jev_input_tokens, jev_output_tokens = await check_input(payload.message)
+            if need_handoff:
+                return build_result(
+                    ReplyType.REQUEST_HANDOFF,
+                    text="已收到您的诉求，正在为您转接人工客服优先处理，请稍候。",
+                    handoff_summary="用户要求转接人工客服或情绪较为焦急，请人工客服优先介入处理。"
+                )
+
             # 1.1 只读context上下文
             context = AgentRunContext(
                 access_token=access_token,
                 trace_id=agent_traces.id
             )
             # 1.2 构建消息上下文
-            message_context: list[BaseMessage] = build_message_context(payload)
+            message_context: list[BaseMessage] = build_message_context(payload,skill_code)
 
-            skill_code = None
             # 1.3 Agent推理计算(带纠错重试)
             for attempt in range(self.settings.agent_max_attempts):
                 # a) 调用Agent

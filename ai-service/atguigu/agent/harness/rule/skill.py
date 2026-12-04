@@ -32,6 +32,9 @@ class SkillCatalog:
         self.skill_definitions = skill_definitions
         self.code_mapping = {skill.skill_code: skill for skill in skill_definitions}
 
+    def get_skill_definitions(self) -> list[SkillDefinition]:
+        return self.skill_definitions
+
     def get_skill_definition(self, skill_code: SkillCode) -> SkillDefinition:
         return self.code_mapping[skill_code]
 

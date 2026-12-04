@@ -6,6 +6,7 @@ from atguigu.agent.harness.tools.catelog import TOOL_CATALOG, ToolCategory
 from atguigu.agent.harness.validator.action import validate_action
 from atguigu.agent.harness.validator.answer import validate_answer
 from atguigu.agent.harness.validator.errors import ValidatedAgentOutputError
+from atguigu.agent.harness.validator.jev import check_output
 from atguigu.agent.llm.output import AgentOutput
 from atguigu.app.models.enums import ReplyType
 from atguigu.app.models.models import AgentToolCall
@@ -13,10 +14,13 @@ from atguigu.app.models.models import AgentToolCall
 BUSINESS_FAILURE_MESSAGE = "暂时无法查询到可靠的订单、商品、物流或售后信息，请您稍后重试，或直接发送“转人工”由人工客服为您处理。"
 
 
+
+
 class Validator:
 
     def __init__(self, session: AsyncSession):
         self._session = session
+
     """
     主的校验器
     校验目的：1.保证用户的读操作，看到结果可信。2.保证用户的写操作，去到的位置要准确。操作放心。
@@ -24,6 +28,7 @@ class Validator:
     校验结果：校验成功，直接构建五个字段的字典，返回。如果校验失败，抛出自定义的异常，并且说明具体异常原因，让Agent根据具体异常做纠错重试。
     校验位置：Agent执行器调用校验方式。
     """
+
     async def validate_agent_output(self,
                                     agent_output: AgentOutput,
                                     trace_id: str,
@@ -67,6 +72,8 @@ class Validator:
             # ⑥：事实校验(读)
             validate_answer(agent_output.text, successful_bs_tool_calls)
 
+            # Jev 语义护栏校验answer
+            await check_output(agent_output.text, successful_bs_tool_calls)
 
             # ⑦：动作校验(写)
             page_action = validate_action(agent_output.page_action, successful_bs_tool_calls)
