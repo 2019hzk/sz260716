@@ -56,7 +56,7 @@ async def compare_expire_on_commit():
 
 
 async def main():
-    # 1. 初始化建表 TODO
+    # 1. 初始化建表
 
     # 2. 运行select
     # await select_demo()
