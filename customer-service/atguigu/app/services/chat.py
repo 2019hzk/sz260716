@@ -207,11 +207,13 @@ class ChatService:
         # 4. 构建AI Service请求的载荷数据
         payload: dict[str, Any] = await self.build_request_payload(claimed_turn)
 
-        # 5. 内部单独提交(TODO)  # 结论：释放锁
+        # 5. 内部单独提交
         await self._session.commit()
 
         # 6. 返回
         return claimed_turn, payload, str(conversation.user_id)
+
+
 
     async def _get_latest_user_message_id(self, conversation_id: str) -> int:
         """

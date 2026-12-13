@@ -171,7 +171,7 @@ class AgentExecute:
         """
 
         for message in reversed(messages):
-            # 最后一条AIMessage对象
+            # 最后一条AIMessage对象  # messages有多条AIMessage对象的消息
             if isinstance(message, AIMessage):
                 actual_model_name = message.response_metadata.get('model_name')
                 agent_traces.model_name = actual_model_name
