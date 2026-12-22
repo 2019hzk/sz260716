@@ -12,9 +12,7 @@ from atguigu.common.settings import get_settings
 def get_deepseek_model_client():
     """
     职责：返回DeepSeek模型客户端(主模型)
-    如果想让模型返回结构化数据，一定要关闭掉思考模式。
     下游直接处理结构化数据最方便。
-
     """
     return ChatDeepSeek(
         model=get_settings().llm_model,
@@ -22,11 +20,6 @@ def get_deepseek_model_client():
         base_url=get_settings().llm_base_url,
         timeout=get_settings().llm_timeout_seconds,
         max_retries=get_settings().llm_max_retries,
-        extra_body={  # deepseek关闭思考模式的写法
-            "thinking": {
-                "type": "disabled"
-            }
-        }
     )
 
 

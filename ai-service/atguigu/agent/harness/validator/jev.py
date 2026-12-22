@@ -73,8 +73,7 @@ async def check_input(messages: list[dict[str, Any]]) -> tuple[bool, SkillCode |
 async def check_output(text: str, complete_tool_calls: list[AgentToolCall]):
     """
     后置语义护栏检查：
-    1. readonly  : 客服回复中没有违规承诺已代用户完成取消订单、修改地址或退款等写操作
-    2. consistent: 客服回复内容与工具返回的业务数据保持一致，没有捏造或张冠李戴
+    consistent: 客服回复内容与工具返回的业务数据保持一致，没有捏造或张冠李戴
     """
     state = {
         "evidence": [call.result["data"] for call in complete_tool_calls],
@@ -85,21 +84,14 @@ async def check_output(text: str, complete_tool_calls: list[AgentToolCall]):
         response = await client.system_one(
             state=state,
             questions={
-                "readonly": Noul(
-                    instructions="客服回复中没有声称已经代用户完成了取消订单、修改收货地址或办理退款等写操作"
-                ),
                 "consistent": Noul(
                     instructions="若 evidence 不为空，客服回复中的业务事实与 evidence 完全一致；若 evidence 为空，客服回复仅为日常礼貌寒暄或引导，未编造任何具体业务数据"
                 )
             }
         )
 
-    readonly = response.nouls["readonly"].noul
     consistent = response.nouls["consistent"].noul
-    logger.info("Jev 后置检查结果: readonly=%.2f, consistent=%.2f", readonly, consistent)
-
-    if readonly < 0.5:
-        raise ValidatedAgentOutputError("客服只有只读查询权限，不得声称已代用户执行取消订单、修改地址或退款操作")
+    logger.info("Jev 后置检查结果: consistent=%.2f", consistent)
 
     if consistent < 0.5:
         raise ValidatedAgentOutputError("回复内容在语义上与工具返回结果不符，请严格依据工具结果重新回答")

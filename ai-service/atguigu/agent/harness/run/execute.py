@@ -11,7 +11,8 @@ from langchain_core.messages import BaseMessage, SystemMessage, AIMessage
 from atguigu.agent.harness.validator.errors import ValidatedAgentOutputError
 from atguigu.agent.harness.validator.jev import check_input
 from atguigu.agent.harness.validator.validator import Validator, build_result
-from atguigu.app.models.enums import AgentTraceStatus, ReplyType
+from atguigu.agent.llm.output import ReplyType
+from atguigu.app.models.enums import AgentTraceStatus
 from atguigu.app.models.models import AgentTrace
 from atguigu.app.schemas import AgentRunRequest
 from atguigu.common.settings import get_settings
@@ -95,6 +96,8 @@ class AgentExecute:
         """
         # 实例化回调处理器
         callback_handler = UsageMetadataCallbackHandler()
+        jev_input_tokens = 0
+        jev_output_tokens = 0
 
         # 1. 构建Agent运行时上下文
         try:
@@ -146,11 +149,11 @@ class AgentExecute:
                         *state_result['messages'],
                         SystemMessage(content=f"上一次回复未通过校验：{exc}，请修正后重新回复。")
                     ]
-        # 2. 收集token用量
+        # 2. 收集token用量（含前置 Jev 用量）
         finally:
             input_tokens, output_tokens = self._summary_tokens(callback_handler)
-            agent_traces.input_tokens = input_tokens
-            agent_traces.output_tokens = output_tokens
+            agent_traces.input_tokens = input_tokens + jev_input_tokens
+            agent_traces.output_tokens = output_tokens + jev_output_tokens
 
     def _summary_tokens(self, callback_handler: UsageMetadataCallbackHandler) -> tuple[int, int]:
         """

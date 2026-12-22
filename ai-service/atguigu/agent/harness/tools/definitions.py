@@ -5,10 +5,10 @@ from typing import Annotated
 
 from langgraph.types import Command
 
-from atguigu.agent.harness.rule.skill import SKILL_CATALOG
+from atguigu.agent.harness.rule.skill import SKILL_CATALOG, SkillCode
 from atguigu.agent.harness.run.context import AgentRunContext
 from atguigu.app.services.admin import search_kb
-from atguigu.common.utils import normalized_resource_id
+from atguigu.common.utils import normalize_resource_id
 from atguigu.infrastructure.client import EcommerceClient
 from atguigu.agent.harness.tools.executor import tool_executor
 
@@ -43,15 +43,16 @@ async def get_product(
         runtime: ToolRuntime[AgentRunContext]
 ) -> str:
     """
-    查询一个商品的名称、价格、实时库存、销售状态、描述和规格。
+    查询一个商品的详细信息。
     用户已经明确商品编号，并询问该商品的详情或库存信息时调用。
+    返回商品的名称、类别、价格、实时库存、销售状态、描述和规格。
     """
 
     # 1. 构建电商服务客户端
     ecommerce_client = EcommerceClient(access_token=runtime.context.access_token)
 
     # 2. 规范编码
-    normalized_product_id = normalized_resource_id(product_id)
+    normalized_product_id = normalize_resource_id(product_id)
 
     # 3. 构建请求参数
     tool_arguments = {"product_id": normalized_product_id}
@@ -69,7 +70,7 @@ async def list_orders(runtime: ToolRuntime[AgentRunContext]) -> str:
     """
     查询当前用户的订单列表。
     用户询问自己的订单但没有明确订单编号时调用。
-    返回订单编号、状态、金额、创建时间和商品信息，只读取数据，不取消订单、退款或修改地址。
+    返回订单编号、状态、金额、收货地址、创建时间和商品信息。
     """
 
     # 1. 构建电商服务客户端
@@ -85,20 +86,20 @@ async def list_orders(runtime: ToolRuntime[AgentRunContext]) -> str:
 
 @tool
 async def get_order(
-        order_id: Annotated[str, "用户明确提供订单编号或订单列表返回的订单编号，例如 ORDER_001"],
+        order_id: Annotated[str, "用户明确提供或已确认的订单编号，例如 ORDER_001"],
         runtime: ToolRuntime[AgentRunContext]
 ) -> str:
     """
     查询当前用户的一条订单详情。
-    用户已经明确订单编号，并询问该订单的状态、金额、创建时间或商品信息时调用。
-    只读取数据，不取消订单、退款或修改地址。
+    用户已经明确订单编号，并询问该订单信息或需要核实订单状态时调用。
+    返回该订单的编号、状态、金额、收货地址、创建时间和商品信息。
     """
 
     # 1. 构建电商服务客户端
     ecommerce_client = EcommerceClient(access_token=runtime.context.access_token)
 
     # 2. 规范编码
-    normalized_order_id = normalized_resource_id(order_id)
+    normalized_order_id = normalize_resource_id(order_id)
 
     # 3. 构建请求参数
     tool_arguments = {"order_id": normalized_order_id}
@@ -112,20 +113,20 @@ async def get_order(
 
 @tool
 async def get_logistics(
-        order_id: Annotated[str, "用户明确提供订单编号或订单列表返回的订单编号，例如 ORDER_001"],
+        order_id: Annotated[str, "用户明确提供或已确认的订单编号，例如 ORDER_001"],
         runtime: ToolRuntime[AgentRunContext]
 ) -> str:
     """
-    查询一个订单的物流公司、运单号、状态和物流轨迹。
+    查询一个订单的物流信息。
     用户已经明确订单编号，并询问该订单的配送进度或物流信息时调用。
-    订单基础信息应使用 get_order 查询
+    返回物流公司、运单号、状态和物流轨迹。
     """
 
     # 1. 构建电商服务客户端
     ecommerce_client = EcommerceClient(access_token=runtime.context.access_token)
 
     # 2. 规范编码
-    normalized_order_id = normalized_resource_id(order_id)
+    normalized_order_id = normalize_resource_id(order_id)
 
     # 3. 构建请求参数
     tool_arguments = {"order_id": normalized_order_id}
@@ -153,7 +154,7 @@ async def list_after_sales(
     ecommerce_client = EcommerceClient(access_token=runtime.context.access_token)
 
     # 2. 规范编码
-    normalized_order_id = normalized_resource_id(order_id) if order_id is not None else None
+    normalized_order_id = normalize_resource_id(order_id) if order_id is not None else None
 
     # 3. 构建请求参数
     tool_arguments = {"order_id": normalized_order_id} if normalized_order_id is not None else {}
@@ -170,7 +171,7 @@ async def list_after_sales(
 
 @tool
 async def load_skill(
-        skill_code: Annotated[str, "用户当前问题最相关的领域码"],
+        skill_code: Annotated[SkillCode, "与用户当前问题最相关的领域技能编码"],
         runtime: ToolRuntime[AgentRunContext],
 ) -> Command:
     """
@@ -185,7 +186,7 @@ async def load_skill(
         update={
             "skill_code": skill_code,
             "messages": [ToolMessage(
-                content=f"已经加载领域技能{skill_code}下的领域码，且该领域下的领域技能规则是{skill_guidance}",
+                content=f"已加载技能 {skill_code}，请遵循以下指引：\n{skill_guidance}",
                 tool_call_id=runtime.tool_call_id)]
         }
     )
@@ -198,9 +199,9 @@ async def search_knowledge(
         runtime: ToolRuntime[AgentRunContext]
 ) -> str:
     """
-    查询平台知识内容。
-    用户询问售后规则、服务政策时调用。
-    该工具不用于查询订单、商品、库存、物流进度等实时业务数据。
+    查询平台规则与服务政策知识库。
+    用户询问退换货政策、退款时效、发货规则等平台通用政策时调用。
+    返回匹配的平台规则与政策说明文本。
     """
     return await tool_executor.execute_tool(
         runtime=runtime,

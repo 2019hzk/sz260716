@@ -2,7 +2,7 @@ import re
 
 from atguigu.agent.harness.validator.errors import ValidatedAgentOutputError
 from atguigu.app.models.models import AgentToolCall
-from atguigu.common.utils import normalized_resource_id
+from atguigu.common.utils import normalize_resource_id
 
 RESOURCE_ID_RE = re.compile(
     r"\b(?:ORDER|PRODUCT|AS)[_-][A-Z0-9_-]+\b",
@@ -48,10 +48,10 @@ def validate_answer(
 
     # 3. 利用正则处理资源编号
     for resource_id in set(re.findall(RESOURCE_ID_RE, reply_text)):
-        normalize_resource_id = normalized_resource_id(resource_id)
+        normalized_resource_id = normalize_resource_id(resource_id)
 
-        if normalize_resource_id not in evidence_text:
-            unsupported_facts.append(normalize_resource_id)
+        if normalized_resource_id not in evidence_text:
+            unsupported_facts.append(normalized_resource_id)
 
     # 4. 利用正则处理数值（借助数据飞轮的思想扩展更多的正则匹配单位规则）
     for number in set(re.findall(NUMBER_RE, reply_text)):
@@ -71,6 +71,8 @@ def validate_answer(
         values = "、".join(unsupported_facts)
         raise ValidatedAgentOutputError(
             f"回复中的业务事实缺少工具支持：{values}，请仅根据工具返回结果回答"
+            "若属于当前业务查询结果之外的额外信息，请不要在回复中提及"
+
         )
 
 

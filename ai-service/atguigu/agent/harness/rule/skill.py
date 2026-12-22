@@ -46,55 +46,54 @@ class SkillCatalog:
         return "\n".join(f"{skill_definition.skill_code}: {skill_definition.description}" for skill_definition in
                          self.skill_definitions)
 
-
+# 是向调用方明确声明：这是进程启动时一次性定义好的全局静态清单，运行期间只读不改
 SKILL_CATALOG = SkillCatalog(
     skill_definitions=[
         SkillDefinition(
             skill_code=SkillCode.PRODUCT_SERVICE,
-            description="商品搜索、商品详情、规格、价格和实时库存",
+            description="商品搜索与详情查询（价格、规格、实时库存）",
             tools=["search_products", "get_product"],
             guidance=[
-                "用户未提供商品编号时，先使用 search_products 按关键词搜索商品。",
-                "已知商品编号并查询商品详情、价格、规格或实时库存时，使用 get_product。",
-            ]
+                "未提供商品编号时，先调用 search_products 按关键词搜索商品。",
+                "已提供商品编号时，调用 get_product 查询商品详情、价格、规格或实时库存。",
+            ],
         ),
         SkillDefinition(
             skill_code=SkillCode.ORDER_SERVICE,
-            description="订单列表、订单详情、订单状态、金额及取消订单/修改地址页面跳转",
+            description="个人订单查询（列表、状态、金额）及取消订单、修改地址",
+            tools=["list_orders", "get_order"],
             guidance=[
-                "用户未提供订单编号时，先使用 list_orders 查询订单列表。",
-                "已知订单编号并查询状态、金额或商品明细时，使用 get_order。",
-                "当用户要求取消订单或修改地址时，必须先调用 get_order 确认订单，再生成对应的 page_action；仅查询订单信息时不生成 page_action。",
+                "未提供订单编号时，先调用 list_orders 查询订单列表，不得替用户选定订单。",
+                "已提供订单编号时，调用 get_order 查询订单详情或核实订单状态。",
             ],
-            tools=["list_orders", "get_order"]
         ),
         SkillDefinition(
             skill_code=SkillCode.LOGISTICS_SERVICE,
-            description="具体订单的发货状态、承运公司、运单号和物流轨迹",
+            description="订单物流与配送进度查询（物流公司、运单号、轨迹）",
+            tools=["list_orders", "get_logistics"],
             guidance=[
-                "用户未提供订单编号时，先使用 list_orders 查询订单列表。",
-                "查询具体订单的配送进度、快递公司、运单号和物流轨迹时，使用 get_logistics。",
+                "未提供订单编号时，先调用 list_orders 查询订单列表，不得替用户选定订单。",
+                "已提供订单编号时，调用 get_logistics 查询配送进度、物流公司、运单号和物流轨迹。",
             ],
-            tools=["list_orders", "get_logistics"]
         ),
         SkillDefinition(
             skill_code=SkillCode.POLICY_SERVICE,
-            description="七天无理由退货及平台通用售后规则说明",
+            description="平台通用规则与服务政策咨询（如退换货、退款规则）",
+            tools=["search_knowledge"],
             guidance=[
-                "用户询问平台退换货政策、退款规则或帮助说明时，使用 search_knowledge 查询知识库。",
+                "询问平台退换货政策、退款规则或服务说明时，调用 search_knowledge 查询知识库。",
                 "知识库内容仅用于解释平台通用规则，不用于判断用户实际的售后申请进度。",
             ],
-            tools=["search_knowledge"]
         ),
         SkillDefinition(
             skill_code=SkillCode.AFTER_SALES_SERVICE,
-            description="用户实际售后申请记录、处理进度及申请售后页面跳转",
+            description="个人售后进度查询（退款、退货、换货记录）及申请售后",
+            tools=["list_orders", "get_order", "list_after_sales"],
             guidance=[
-                "用户询问自己实际的退款、退货或换货进度时，使用 list_after_sales 查询售后记录。",
-                "当用户要求申请售后时，必须先调用 get_order 确认订单，再生成对应的 page_action；仅查询售后进度时不生成 page_action。",
+                "查询个人退款、退货或换货进度时，调用 list_after_sales 查询售后记录。",
+                "申请售后但未提供订单编号时，先调用 list_orders 查询订单列表，不得替用户选定订单。",
+                "申请售后且已提供订单编号时，必须先调用 get_order 核实订单状态。",
             ],
-            tools=["get_order", "list_after_sales"]
-        )
-
+        ),
     ]
 )

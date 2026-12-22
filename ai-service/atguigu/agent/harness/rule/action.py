@@ -5,7 +5,7 @@ from typing import Any
 
 class ActionCode(StrEnum):
     CANCEL_ORDER = "cancel_order"  # 取消订单
-    EDIT_ADDRESS = "edit_address"  # 修改订单对应的用户收获地址
+    EDIT_ADDRESS = "edit_address"  # 修改订单对应的用户收货地址
     APPLY_AFTER_SALE = "apply_after_sale"  # 申请售后单
 
 
@@ -18,6 +18,7 @@ class ActionDefinition:
     label: str
     description: str
     path_template: str
+    allowed_statuses: tuple[str, ...]
 
     def build_page(self, resource_id: str) -> dict[str, Any]:
         return {
@@ -44,8 +45,11 @@ class ActionCatalog:
         职责：返回给LLM根据任务确定按钮的上下文信息
         """
 
-        return "\n".join(f"{action_definition.action_code}: {action_definition.description}" for action_definition in
-                         self.action_definitions.values())
+        return "\n".join(
+            f"{action_definition.action_code}: {action_definition.description}"
+            f"（仅限订单状态：{'、'.join(action_definition.allowed_statuses)}）"
+            for action_definition in self.action_definitions.values()
+        )
 
 
 ACTION_CATALOG = ActionCatalog(
@@ -55,18 +59,21 @@ ACTION_CATALOG = ActionCatalog(
             label="前往取消订单",
             description="进入订单页面核对状态并确认取消",
             path_template="/me/orders/{resource_id}/cancel",  # /me/orders/ORDER_001/cancel
+            allowed_statuses=("paid", "pending_shipment"),
         ),
         ActionDefinition(
             action_code=ActionCode.EDIT_ADDRESS,
             label="前往修改地址",
             description="进入订单页面修改收货地址",
             path_template="/me/orders/{resource_id}/address",
+            allowed_statuses=("paid", "pending_shipment"),
         ),
         ActionDefinition(
             action_code=ActionCode.APPLY_AFTER_SALE,
             label="申请售后",
             description="进入订单页面填写售后申请",
             path_template="/me/orders/{resource_id}/after-sale",
+            allowed_statuses=("paid", "pending_shipment", "completed", "shipped"),
         )
     ]
 )

@@ -20,7 +20,7 @@ class AgentRunContext:
 
 
 class AgentRunState(AgentState):
-    skill_code: str
+    skill_code: SkillCode | None
 
 
 def build_message_context(payload: AgentRunRequest, skill_code: SkillCode | None = None) -> list[BaseMessage]:
@@ -30,28 +30,33 @@ def build_message_context(payload: AgentRunRequest, skill_code: SkillCode | None
     2. 标准轮次的消息
     """
 
-    # 1. 构建历史消息
+    final_messages: list[BaseMessage] = []
+
+    # 1. 若前置检查已预选技能，将技能指引放在消息开头，保证 SystemMessage 位于首位兼容各模型协议
+    if skill_code is not None:
+        skill_definition = SKILL_CATALOG.get_skill_definition(skill_code)
+        skill_guidance = "\n".join(
+            f"{index}. {guidance}" for index, guidance in enumerate(skill_definition.guidance, start=1)
+        )
+        final_messages.append(
+            SystemMessage(content=f"已加载技能 {skill_code}，请遵循以下指引：\n{skill_guidance}")
+        )
+
+    # 2. 构建历史消息
     history: list[dict[str, Any]] = _build_history_messages(payload.history)
 
-    # 2. 格式化历史消息为标准的LangChain消息对象
-    final_messages: list[BaseMessage] = [
+    # 3. 格式化历史消息为标准的LangChain消息对象
+    final_messages.extend(
         HumanMessage(content=_format_message(message))
         if message['role'] == "USER" else
         AIMessage(content=_format_message(message))
         for message in history
-    ]
+    )
 
-    # 3. 构建当前轮次的消息
+    # 4. 构建当前轮次的消息
     message_content = _build_current_messages(payload.message)
     final_messages.append(HumanMessage(content=message_content))
 
-    # 4. 若匹配到技能，将对应的技能指引注入上下文
-    if skill_code is not None:
-        skill_definition = SKILL_CATALOG.get_skill_definition(skill_code)
-        skill_guidance = "\n".join(f"- {guidance}" for guidance in skill_definition.guidance)
-        final_messages.append(
-            SystemMessage(content=f"已经成功加载技能{skill_code}，请遵循以下规则:{skill_guidance}")
-        )
     # 5. 标准后统一返回
     return final_messages
 
@@ -126,6 +131,7 @@ def _build_current_messages(turn_messages: list[dict[str, Any]]) -> str:
 
     # 3. 当前轮次得消息有多条  1.xxx 2.yyy 3.zzz
 
-    items = "\n".join([f"{index}. {content}" for index, content in enumerate(messages_content, start=1)])
+    # items = "\n".join([f"{index}. {content}" for index, content in enumerate(messages_content, start=1)])
+    items = "\n".join(f"{index}. {content}" for index, content in enumerate(messages_content, start=1))
 
     return "当前用户发送了多条消息,请您作为一个整体来理解\n\n" + items

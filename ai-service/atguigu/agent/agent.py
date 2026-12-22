@@ -4,11 +4,11 @@
 """
 
 from langchain.agents import create_agent
-from langchain.agents.middleware import ModelFallbackMiddleware
+from langchain.agents.middleware import ModelCallLimitMiddleware, ModelFallbackMiddleware
 
 from atguigu.agent.harness.middleware.scope import SkillScopeMiddleware
 from atguigu.agent.harness.run.context import AgentRunContext, AgentRunState
-from atguigu.agent.harness.tools.catelog import TOOL_CATALOG
+from atguigu.agent.harness.tools.catalog import TOOL_CATALOG
 from atguigu.agent.llm.adapter import get_deepseek_model_client, get_qwen_model_client
 from atguigu.agent.llm.output import AgentOutput
 from atguigu.agent.llm.prompt import BASE_PROMPT, get_system_prompt
@@ -23,9 +23,12 @@ def create_ai_agent():
         system_prompt=get_system_prompt(),
         model=get_deepseek_model_client(),  # 初始化的时候给Agent指定的是主模型。
         tools=TOOL_CATALOG.get_agent_tools(),
-        middleware=[SkillScopeMiddleware(), ModelFallbackMiddleware(get_qwen_model_client())],  # 备用模型
+        middleware=[
+            SkillScopeMiddleware(),
+            ModelCallLimitMiddleware(run_limit=10, exit_behavior="error"),
+            ModelFallbackMiddleware(get_qwen_model_client()),  # 备用模型
+        ],
         context_schema=AgentRunContext,
         state_schema=AgentRunState,
-        response_format=AgentOutput
-
-    )
+        response_format=AgentOutput,
+    ).with_config(recursion_limit=42)
